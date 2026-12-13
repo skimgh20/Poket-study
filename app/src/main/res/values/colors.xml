@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#0B1026</color>
+    <color name="night2">#141B3C</color>
+    <color name="surface">#1E2749</color>
+    <color name="surface2">#273257</color>
+    <color name="pika">#FFCB05</color>
+    <color name="pika_dark">#E6A800</color>
+    <color name="poke_red">#EE1515</color>
+    <color name="poke_blue">#3D7DCA</color>
+    <color name="text">#F5F7FF</color>
+    <color name="text_dim">#A9B4D8</color>
+    <color name="green">#42D392</color>
+    <color name="gold">#FFD75E</color>
+    <color name="ultra">#C77DFF</color>
+</resources>

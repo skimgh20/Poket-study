@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.skimgh20.pocketstudy'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.skimgh20.pocketstudy"
+        minSdk 24
+        targetSdk 34
+        versionCode 4
+        versionName "1.3.0"
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ""
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        viewBinding false
+    }
+
+    testOptions {
+        unitTests.all {
+            // Robolectric 은 테스트 클래스마다 새 샌드박스를 만들어 스레드가 쌓인다.
+            // 두 클래스마다 JVM 을 새로 띄워 스레드·파일 자원 한계에 부딪히지 않게 한다.
+            it.forkEvery = 2
+            it.maxHeapSize = "1536m"
+        }
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                systemProperty 'user.home', '/workspace/toolchain/home'
+                systemProperty 'java.io.tmpdir', '/workspace/toolchain/tmp'
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.13'
+    testImplementation 'androidx.test:core:1.6.1'
+}

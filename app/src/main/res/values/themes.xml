@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PocketStudy" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/pika</item>
+        <item name="colorPrimaryVariant">@color/pika_dark</item>
+        <item name="colorOnPrimary">@color/night</item>
+        <item name="colorSecondary">@color/poke_blue</item>
+        <item name="colorOnSecondary">@color/text</item>
+        <item name="android:colorBackground">@color/night</item>
+        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_dim</item>
+    </style>
+</resources>
