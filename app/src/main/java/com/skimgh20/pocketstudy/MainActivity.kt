@@ -122,7 +122,10 @@ class MainActivity : AppCompatActivity() {
         engine = QuestionEngine()
         images = ImageLoader.get(this)
         profile = store.currentProfile()
-        speech = Speech(this)
+        speech = Speech(this).also { helper ->
+            // 엔진이 준비되지 못하면 소리 대신 힌트가 열리게 한다.
+            helper.onUnavailable = { runCatching { if (!isFinishing) onSpeechUnavailable() } }
+        }
 
         setContentView(R.layout.activity_main)
         bindViews()
@@ -394,7 +397,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** 소리를 낼 수 없을 때: 지금이 받아쓰기 문제라면 첫 글자 힌트를 바로 보여 준다. */
+    private fun onSpeechUnavailable() {
+        if (::hintText.isInitialized && session?.current()?.isDictation == true) revealHint()
+    }
+
     private fun toggleHint() {
+        if (!::hintText.isInitialized) return
         if (hintText.visibility == View.VISIBLE) {
             hintText.visibility = View.GONE
             hintButton.text = "💡 힌트 보기"

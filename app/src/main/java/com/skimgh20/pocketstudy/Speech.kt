@@ -18,6 +18,9 @@ class Speech(context: Context) {
     private var ready = false
     private var pending: String? = null
 
+    /** 엔진이 끝내 준비되지 않았을 때 화면이 힌트로 넘어가게 알려 주는 길 */
+    var onUnavailable: (() -> Unit)? = null
+
     init {
         runCatching {
             tts = TextToSpeech(context.applicationContext) { status -> onInit(status) }
@@ -26,8 +29,16 @@ class Speech(context: Context) {
 
     /** 엔진이 준비되면 속도를 맞추고, 기다리던 문장을 한 번 읽어 준다. */
     private fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) {
+            // 엔진이 없거나 깨졌으면 소리는 포기하고, 화면이 첫 글자 힌트를 열게 한다.
+            runCatching { tts?.shutdown() }
+            tts = null
+            ready = false
+            pending = null
+            runCatching { onUnavailable?.invoke() }
+            return
+        }
         runCatching {
-            if (status != TextToSpeech.SUCCESS) return
             ready = true
             val t = tts ?: return
             // 한국어 음성·속도 설정은 엔진마다 다를 수 있어 하나씩 조용히 시도한다.
