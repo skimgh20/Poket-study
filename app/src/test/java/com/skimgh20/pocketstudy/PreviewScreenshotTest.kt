@@ -253,13 +253,11 @@ class PreviewScreenshotTest {
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         )
         decor.layout(0, 0, width, height)
+        // 상점이 화면 아래에 있으므로, 배치가 끝난 뒤(그리기 직전) 카드팩 탭을 끝까지 내려 찍는다.
         val scroll = activity.findViewById<android.widget.ScrollView>(R.id.screenPack)
-        val shopRow = activity.findViewById<View>(R.id.shopBasicRow)
-        val density = context.resources.displayMetrics.density
-        val offset = (shopRow.top - (110 * density)).toInt()
-        scroll.scrollTo(0, offset.coerceAtLeast(0))
-        shadowOf(Looper.getMainLooper()).idle()
-        capture(decor, "pocket-study-preview-shop.png")
+        capture(decor, "pocket-study-preview-shop.png", beforeDraw = {
+            scroll.scrollTo(0, 100_000)
+        })
     }
 
     @Test

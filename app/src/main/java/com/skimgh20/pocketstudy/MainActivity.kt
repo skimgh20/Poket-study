@@ -621,14 +621,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePackTab() {
         val count = store.packs(profile)
+        val rare = store.packs(profile, PackKind.RARE)
+        val master = store.packs(profile, PackKind.MASTER)
         packCountText.text = "가진 일반 팩 ${count}개"
         packOpenButton.isEnabled = count > 0
         packOpenButton.alpha = if (count > 0) 1f else 0.45f
         packOpenButton.text = if (count > 0) "팩 뜯기" else "팩이 없어요"
-        packNeedHint.text = if (count > 0) {
-            "팩을 뜯고 카드를 한 장씩 뒤집어 봐요!"
-        } else {
-            "공부를 5문제 마치면 일반 팩을 받을 수 있어요. 아래 별 상점에서 더 좋은 팩도 살 수 있어요!"
+        packNeedHint.text = when {
+            count > 0 -> "팩을 뜯고 카드를 한 장씩 뒤집어 봐요!"
+            rare + master > 0 -> "아래 ‘내가 산 특별팩’ 에서 ${rare + master}개를 바로 뜯을 수 있어요!"
+            else -> "공부를 5문제 마치면 일반 팩을 받을 수 있어요. 아래 별 상점에서 더 좋은 팩도 살 수 있어요!"
         }
     }
 
