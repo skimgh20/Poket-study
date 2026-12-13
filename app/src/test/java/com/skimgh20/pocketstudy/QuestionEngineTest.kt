@@ -274,9 +274,15 @@ class QuestionEngineTest {
         Subject.values().forEach { subject ->
             val big = QuestionEngine(Random(11)).makeQuiz(Profile.BIG, subject, 5)
             assertEquals(5, big.size)
-            assertEquals(5, big.map { it.prompt + it.options }.toSet().size)
+            assertEquals(5, big.map { it.prompt + it.options + (it.dictation?.sentence ?: "") }.toSet().size)
             big.forEach {
-                assertWellFormed(it)
+                if (it.isDictation) {
+                    // 받아쓰기는 보기 없이 직접 입력한다.
+                    assertTrue("받아쓰기에 보기가 있으면 안 된다", it.options.isEmpty())
+                    assertTrue("적어야 할 문장이 있다", it.correctAnswer.isNotBlank())
+                } else {
+                    assertWellFormed(it)
+                }
                 assertTrue("큰아이 문제는 큰 버튼 모드가 아니다", !it.bigOptions)
             }
         }

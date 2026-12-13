@@ -7,6 +7,7 @@ enum class Subject(val key: String, val label: String, val emoji: String) {
     MATH("math", "수학", "🔢"),
     ENGLISH("english", "영어", "🔤"),
     KOREAN("korean", "맞춤법", "📖"),
+    DICTATION("dictation", "받아쓰기", "✏️"),
     MIX("mix", "종합", "🎲");
 
     companion object {
@@ -14,7 +15,40 @@ enum class Subject(val key: String, val label: String, val emoji: String) {
     }
 }
 
-/** 화면에 그대로 그릴 수 있는 4지선다 문제 */
+/** 받아쓰기 문제 한 개 — sentence 가 정답(아이가 적어야 할 문장)이다. */
+data class DictationItem(
+    val sentence: String,
+    /** 받침 · 띄어쓰기 · 이중모음 · 자주 틀리는 말 등 문제 성격 */
+    val kind: String = "",
+    /** 채점 뒤에 보여 줄 짧은 설명 */
+    val tip: String = ""
+) {
+    /** 읽어 줄 소리 — 끝에 마침표를 붙여 차분하게 끊어 읽는다. */
+    val speakText: String get() = sentence.trim().trimEnd('.', '!', '?') + "."
+
+    private val words: List<String> get() = sentence.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+
+    /** 띄어 쓴 곳의 수 */
+    val spaceCount: Int get() = (words.size - 1).coerceAtLeast(0)
+
+    /** 띄어쓰기를 뺀 글자 수 */
+    val letterCount: Int get() = sentence.count { !it.isWhitespace() }
+
+    /** “띄어쓰기 1곳 · 총 6글자 · 받침” 처럼 아이가 스스로 떠올리게 하는 힌트 */
+    val hint: String get() = buildString {
+        append("띄어쓰기 ").append(if (spaceCount == 0) "없음" else "${spaceCount}곳")
+        append(" · 총 ${letterCount}글자")
+        // ‘띄어쓰기’는 바로 위에서 알려 주므로 두 번 쓰지 않는다.
+        if (kind.isNotBlank() && kind != "띄어쓰기") append(" · $kind")
+    }
+
+    /** 첫 글자만 보여 주는 힌트 — “무○○○ 떴○○” */
+    val firstLetterHint: String get() = words.joinToString(" ") { w ->
+        if (w.length <= 1) w else w.first() + "○".repeat(w.length - 1)
+    }
+}
+
+/** 화면에 그대로 그릴 수 있는 문제 (기본은 4지선다, 받아쓰기는 직접 입력) */
 data class Question(
     val prompt: String,
     val options: List<String>,
@@ -23,9 +57,15 @@ data class Question(
     val emoji: String = "",
     val colorArgb: Int? = null,
     val bigOptions: Boolean = false,
-    val explanation: String = ""
+    val explanation: String = "",
+    /** 값이 있으면 보기 대신 직접 입력해서 답하는 받아쓰기 문제다. */
+    val dictation: DictationItem? = null
 ) {
-    val correctAnswer: String get() = options[correctIndex]
+    val isDictation: Boolean get() = dictation != null
+    val correctAnswer: String get() = dictation?.sentence ?: options.getOrElse(correctIndex) { "" }
+
+    /** 받아쓰기에서 소리로 읽어 줄 말 (마침표를 붙여 차분하게 읽는다) */
+    val speakText: String get() = dictation?.speakText ?: prompt
 }
 
 /** 문제은행 + 생성기 (랜덤 시드를 넣을 수 있어 테스트가 가능하다) */
@@ -47,14 +87,18 @@ class QuestionEngine(private val random: Random = Random.Default) {
                     Subject.MATH -> mathQuestion()
                     Subject.ENGLISH -> englishQuestion()
                     Subject.KOREAN -> koreanQuestion()
-                    Subject.MIX -> when (slot % 3) {
+                    Subject.DICTATION -> dictationQuestion()
+                    Subject.MIX -> when (slot % 4) {
                         0 -> mathQuestion()
                         1 -> englishQuestion()
-                        else -> koreanQuestion()
+                        2 -> koreanQuestion()
+                        else -> dictationQuestion()
                     }
                 }
             }
-            if (!seen.add(q.prompt + "|" + q.options.joinToString(","))) continue
+            // 받아쓰기는 문제 문구가 모두 같으므로 적어야 할 문장까지 비교해 중복을 막는다.
+            val key = q.prompt + "|" + q.options.joinToString(",") + "|" + (q.dictation?.sentence ?: "")
+            if (!seen.add(key)) continue
             list.add(q)
         }
         while (list.size < count) list.add(toddlerQuestion())
@@ -175,6 +219,25 @@ class QuestionEngine(private val random: Random = Random.Default) {
             answer = item.answer,
             distractors = item.distractors,
             explanation = "‘${item.full}’ 이라고 해요."
+        )
+    }
+
+    // ---------------------------------------------------------------- 큰아이 · 받아쓰기
+
+    /**
+     * 받아쓰기 한 문제. 보기 없이 불러 주는 문장을 직접 적는다.
+     * 문장은 화면에 보여 주지 않고 힌트(띄어쓰기·글자 수)만 보여 준다.
+     */
+    fun dictationQuestion(): Question {
+        val item = DICTATION[random.nextInt(DICTATION.size)]
+        return Question(
+            prompt = "불러 주는 말을 듣고 받아 적어 봐요",
+            options = emptyList(),
+            correctIndex = 0,
+            sub = item.hint,
+            emoji = "✏️",
+            explanation = item.tip.ifBlank { "‘${item.sentence}’ 라고 써요." },
+            dictation = item
         )
     }
 
@@ -575,6 +638,80 @@ class QuestionEngine(private val random: Random = Random.Default) {
             SpellingItem("웃어요", "우서요")
         )
 
+        /**
+         * 초등 2~3학년(9세) 받아쓰기 문제 — 받침 · 겹받침 · 띄어쓰기 · 이중모음 ·
+         * 자주 틀리는 말이 골고루 섞이도록 구성했다.
+         */
+        val DICTATION: List<DictationItem> = listOf(
+            // ---------- 받침 · 겹받침
+            DictationItem("무지개가 떴어요", "받침", "‘떳어요’가 아니라 ‘떴어요’. ‘뜨다’의 지난 일이라 ‘ㅆ’을 써요."),
+            DictationItem("바람이 시원해요", "받침", "‘시원해요’의 ‘해’는 ‘하+여’가 줄어든 말이에요."),
+            DictationItem("동생이 방에 앉았어요", "겹받침", "‘앉다’의 지난 일은 ‘앉았어요’. 겹받침 ‘ㄵ’을 그대로 써요."),
+            DictationItem("책을 다 읽었어요", "겹받침", "‘읽다’의 지난 일은 ‘읽었어요’. 겹받침 ‘ㄺ’을 그대로 써요."),
+            DictationItem("꽃이 많이 피었어요", "겹받침", "‘많이’는 겹받침 ‘ㄶ’을 그대로 써요. ‘만이’가 아니에요."),
+            DictationItem("손을 깨끗이 씻었어요", "받침", "‘깨끗히’가 아니라 ‘깨끗이’라고 써요."),
+            DictationItem("학교에 일찍 갔어요", "받침", "‘갔다’는 ‘가다’의 지난 일이라 ‘ㅆ’을 써요."),
+            DictationItem("우유를 마셨어요", "받침", "‘마시다’의 지난 일은 ‘마셨어요’예요."),
+            DictationItem("고양이가 쥐를 잡았어요", "받침", "‘잡다’의 지난 일은 ‘잡았어요’예요."),
+            DictationItem("감기에 걸려서 약을 먹었어요", "받침", "‘먹다’의 지난 일은 ‘먹었어요’예요."),
+            DictationItem("그림을 예쁘게 그렸어요", "받침", "‘그리다’의 지난 일은 ‘그렸어요’예요."),
+            DictationItem("값이 너무 비쌌어요", "겹받침", "‘값’의 받침 ‘ㅄ’을 그대로 써요."),
+            DictationItem("닭이 알을 낳았어요", "겹받침", "‘닭’의 받침 ‘ㄺ’과 ‘낳다’의 ‘ㅎ’을 잘 살펴봐요."),
+            DictationItem("오늘은 날씨가 맑아요", "겹받침", "‘맑아요’의 받침은 ‘ㄺ’이에요."),
+            DictationItem("원숭이가 나무에 올라갔어요", "받침", "‘올라가다’의 지난 일은 ‘올라갔어요’예요."),
+            DictationItem("엄마를 도와 설거지를 했어요", "받침", "‘설거지’로 써요. ‘설겆이’는 틀린 말이에요."),
+
+            // ---------- 띄어쓰기
+            DictationItem("그건 안 돼요", "띄어쓰기", "‘안’과 ‘돼요’는 띄어 써요. ‘안돼요’로 붙여 쓰면 틀려요."),
+            DictationItem("이것은 할 수 있어요", "띄어쓰기", "‘할’과 ‘수’는 띄어 써요."),
+            DictationItem("사과 두 개를 먹었어요", "띄어쓰기", "‘두 개’처럼 수와 낱말은 띄어 써요."),
+            DictationItem("내일 몇 시에 만날까요", "띄어쓰기", "‘몇 시’는 띄어 써요."),
+            DictationItem("한 번만 더 해 볼게요", "띄어쓰기", "‘한 번’은 띄어 써요."),
+            DictationItem("무엇을 먹을 거예요", "띄어쓰기", "‘먹을’과 ‘거예요’는 띄어 써요."),
+            DictationItem("동생과 같이 놀이터에 갔어요", "띄어쓰기", "‘같이’는 앞 낱말과 띄어 써요."),
+            DictationItem("아침에 일어나서 세수를 했어요", "띄어쓰기", "낱말마다 띄어 쓰는 곳을 잘 살펴봐요."),
+            DictationItem("우리 함께 저녁을 먹어요", "띄어쓰기", "‘함께’는 앞뒤 낱말과 띄어 써요."),
+            DictationItem("그 책은 내 것이에요", "띄어쓰기", "‘내 것’은 띄어 써요. ‘내꺼’는 틀린 말이에요."),
+            DictationItem("비가 와서 우산을 썼어요", "띄어쓰기", "‘우산을’과 ‘썼어요’를 띄어 써요."),
+            DictationItem("동생은 아직 자고 있어요", "띄어쓰기", "‘자고 있어요’는 낱말마다 띄어 써요."),
+
+            // ---------- 자주 틀리는 말
+            DictationItem("이제 어떡해", "자주 틀리는 말", "‘어떻게’가 아니라 ‘어떡해’. ‘어떻게 해’가 줄어든 말이에요."),
+            DictationItem("오늘이 며칠이지", "자주 틀리는 말", "‘몇일’이 아니라 ‘며칠’이라고 써요."),
+            DictationItem("숙제를 금세 끝냈어요", "자주 틀리는 말", "‘금새’가 아니라 ‘금세’. ‘금시에’가 줄어든 말이에요."),
+            DictationItem("오랜만에 만났어요", "자주 틀리는 말", "‘오랫만에’가 아니라 ‘오랜만에’예요."),
+            DictationItem("웬일이야", "자주 틀리는 말", "‘왠일’이 아니라 ‘웬일’. ‘웬’은 ‘어찌 된’이라는 뜻이에요."),
+            DictationItem("떡볶이가 먹고 싶어요", "자주 틀리는 말", "‘떡볶기’가 아니라 ‘떡볶이’예요."),
+            DictationItem("김치찌개를 끓였어요", "자주 틀리는 말", "‘김치찌게’가 아니라 ‘김치찌개’예요."),
+            DictationItem("제가 먼저 갈게요", "자주 틀리는 말", "‘갈께요’가 아니라 ‘갈게요’라고 써요."),
+            DictationItem("괜찮아요", "자주 틀리는 말", "‘괜찬아요’가 아니라 ‘괜찮아요’예요."),
+            DictationItem("조용히 해 주세요", "자주 틀리는 말", "‘조용이’가 아니라 ‘조용히’예요."),
+            DictationItem("일일이 다 확인했어요", "자주 틀리는 말", "‘일일히’가 아니라 ‘일일이’예요."),
+            DictationItem("이제 집에 가도 돼요", "자주 틀리는 말", "‘되요’가 아니라 ‘돼요’. ‘되어요’가 줄어든 말이에요."),
+            DictationItem("내일 다시 뵈어요", "자주 틀리는 말", "‘봬요’는 ‘뵈어요’가 줄어든 말이에요."),
+            DictationItem("도서관에서 책을 빌렸어요", "자주 틀리는 말", "‘빌리다’의 지난 일은 ‘빌렸어요’. ‘빌리었어요’가 줄었어요."),
+            DictationItem("동생이랑 사이좋게 놀았어요", "자주 틀리는 말", "‘사이좋게’는 ‘사이’와 ‘좋게’가 만난 말이에요."),
+
+            // ---------- 이중모음 · 소리 나는 대로
+            DictationItem("왜 웃어요", "이중모음", "‘왜’는 ‘오+ㅐ’로 써요. ‘외’와 헷갈리지 않아요."),
+            DictationItem("외투를 입었어요", "이중모음", "‘외투’는 ‘외’로 써요."),
+            DictationItem("희망이 있어요", "이중모음", "‘희망’은 ‘희’로 써요."),
+            DictationItem("동생은 이불을 뒤집어썼어요", "이중모음", "‘뒤집어’의 ‘뒤’와 ‘썼어요’의 ‘ㅆ’을 잘 봐요."),
+            DictationItem("할머니 댁에 다녀왔어요", "이중모음", "‘댁’은 ‘대’에 받침 ‘ㄱ’이 붙은 말이에요."),
+            DictationItem("과일을 골고루 먹어요", "이중모음", "‘과일’은 ‘과’로 시작해요."),
+            DictationItem("꽃밭에 나비가 날아왔어요", "받침", "‘날아왔어요’는 ‘날다’의 지난 일이에요."),
+            DictationItem("아빠가 맛있는 저녁을 만들어 주셨어요", "띄어쓰기", "‘만들어’와 ‘주셨어요’를 띄어 써요."),
+            DictationItem("엄마 사랑해요", "받침", "‘사랑해요’의 ‘해’를 바르게 써요."),
+            DictationItem("내 방을 스스로 치웠어요", "받침", "‘치우다’의 지난 일은 ‘치웠어요’예요."),
+            DictationItem("친구에게 편지를 받았어요", "받침", "‘받다’의 지난 일은 ‘받았어요’. ‘바다’와 헷갈리지 않아요."),
+            DictationItem("아침 일찍이 비가 왔어요", "자주 틀리는 말", "‘일찌기’가 아니라 ‘일찍이’예요."),
+            DictationItem("책상 위에 공책을 올려놓았어요", "띄어쓰기", "‘올려놓았어요’는 ‘올려’와 ‘놓았어요’가 만난 말이에요."),
+            DictationItem("동생이 넘어져서 울었어요", "받침", "‘울다’의 지난 일은 ‘울었어요’예요."),
+            DictationItem("할머니께 안부 전화를 드렸어요", "띄어쓰기", "‘안부’와 ‘전화를’을 띄어 써요."),
+            DictationItem("오늘은 하늘이 파래요", "이중모음", "‘파래요’의 ‘ㅐ’를 잘 살펴봐요."),
+            DictationItem("즐겁게 노래를 불렀어요", "받침", "‘부르다’의 지난 일은 ‘불렀어요’예요.")
+        )
+
         val PROVERBS: List<Proverb> = listOf(
             Proverb("티끌 모아 ( )", "태산", listOf("보물", "황금", "구름"), "티끌 모아 태산"),
             Proverb("가는 말이 고와야 ( )", "오는 말이 곱다", listOf("오는 사람이 곱다", "가는 사람이 밉다", "오는 말이 밉다"), "가는 말이 고와야 오는 말이 곱다"),
@@ -610,6 +747,17 @@ class QuizSession(val questions: List<Question>) {
 
     fun current(): Question? = questions.getOrNull(index)
 
+    /** 받아쓰기처럼 글자로 답했을 때. @return 정답이면 true, 오답이면 false, 이미 답한 문제면 null */
+    fun submitText(text: String): Boolean? {
+        val q = current() ?: return null
+        if (answeredCurrent) return null
+        answeredCurrent = true
+        answeredCount++
+        val ok = DictationGrader.isCorrect(text, q.correctAnswer)
+        if (ok) correctCount++ else wrongCount++
+        return ok
+    }
+
     /** @return 정답이면 true, 오답이면 false, 이미 답한 문제면 null */
     fun submit(choice: Int): Boolean? {
         val q = current() ?: return null
@@ -635,6 +783,35 @@ class QuizSession(val questions: List<Question>) {
         correctCount = 0
         wrongCount = 0
         answeredCount = 0
+    }
+}
+
+/** 받아쓰기 채점 — 앞뒤 공백을 지우고 연속 공백은 한 칸으로 정리해서 비교한다. */
+object DictationGrader {
+
+    /** 비교용으로 다듬은 답: 앞뒤 공백 제거 + 연속 공백 1칸 + 문장부호 앞뒤 정리 */
+    fun normalize(text: String): String = text
+        .trim()
+        .replace(Regex("\\s+"), " ")
+
+    /** 아이가 적은 답이 정답과 같은지 */
+    fun isCorrect(input: String, answer: String): Boolean = normalize(input) == normalize(answer)
+
+    /** 틀렸을 때 어디를 봐야 하는지 한 줄로 알려 준다. */
+    fun note(input: String, answer: String): String {
+        val mine = normalize(input)
+        val right = normalize(answer)
+        if (mine == right) return ""
+        val mineLetters = mine.count { !it.isWhitespace() }
+        val rightLetters = right.count { !it.isWhitespace() }
+        val mineSpaces = mine.split(" ").count { it.isNotBlank() }.minus(1).coerceAtLeast(0)
+        val rightSpaces = right.split(" ").count { it.isNotBlank() }.minus(1).coerceAtLeast(0)
+        return when {
+            mineLetters == 0 -> "아무것도 적지 않았어요. 다시 들어 볼까요?"
+            mineLetters != rightLetters -> "글자 수가 달라요. 내 답 ${mineLetters}글자 · 정답 ${rightLetters}글자"
+            mineSpaces != rightSpaces -> "글자는 맞았어요! 띄어쓰기를 다시 봐요 (정답은 ${rightSpaces}곳)"
+            else -> "글자 하나가 달라요. 받침과 모음을 잘 살펴봐요."
+        }
     }
 }
 

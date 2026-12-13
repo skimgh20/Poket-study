@@ -32,13 +32,14 @@ class PreviewScreenshotTest {
     private val width = 1080
     private val height = 2300
 
-    private fun capture(view: View, name: String) {
+    private fun capture(view: View, name: String, taller: Int = height, beforeDraw: (() -> Unit)? = null) {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(taller, View.MeasureSpec.EXACTLY)
         )
-        view.layout(0, 0, width, height)
-        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.layout(0, 0, width, taller)
+        beforeDraw?.invoke()
+        val bmp = Bitmap.createBitmap(width, taller, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bmp))
         val dir = File("/workspace/downloads")
         dir.mkdirs()
@@ -72,10 +73,52 @@ class PreviewScreenshotTest {
         store.setCurrentProfile(Profile.BIG)
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         repeat(5) {
-            activity.findViewById<android.widget.GridLayout>(R.id.optionsGrid).getChildAt(0).performClick()
+            val grid = activity.findViewById<android.widget.GridLayout>(R.id.optionsGrid)
+            if (grid.childCount > 0) {
+                grid.getChildAt(0).performClick()
+            } else {
+                // 종합에 섞여 나온 받아쓰기 문제는 정답을 적고 제출한다.
+                activity.findViewById<android.widget.EditText>(R.id.dictationInput)
+                    .setText(activity.currentQuestion()!!.correctAnswer)
+                activity.findViewById<android.widget.TextView>(R.id.submitButton).performClick()
+            }
             activity.findViewById<View>(R.id.nextButton).performClick()
         }
         capture(activity.window.decorView, "pocket-study-preview-result.png")
+    }
+
+    // ---------------------------------------------------------------- 받아쓰기 화면 미리보기
+
+    @Test
+    fun captureDictationTyping() {
+        val store = freshStore()
+        store.setCurrentProfile(Profile.BIG)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.startSubject(Subject.DICTATION)
+        // 아이가 힌트를 열고 문장을 쓰다 만 순간
+        activity.findViewById<android.widget.TextView>(R.id.hintButton).performClick()
+        val answer = activity.currentQuestion()!!.correctAnswer
+        val typing = if (answer.length > 4) answer.dropLast(1) else answer
+        activity.findViewById<android.widget.EditText>(R.id.dictationInput).setText(typing)
+        // 입력한 글자가 자리 잡도록 한 번 돌려 준 뒤 찍는다. (미리보기용)
+        shadowOf(Looper.getMainLooper()).idle()
+        capture(activity.window.decorView, "pocket-study-preview-dictation.png")
+    }
+
+    @Test
+    fun captureDictationGraded() {
+        val store = freshStore()
+        store.setCurrentProfile(Profile.BIG)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.startSubject(Subject.DICTATION)
+        val answer = activity.currentQuestion()!!.correctAnswer
+        // 흔하게 하는 실수(띄어쓰기 빼먹기, 마지막 글자 빼먹기)로 제출한 순간
+        val wrong = if (answer.contains(" ")) answer.replace(" ", "") else answer.dropLast(1)
+        activity.findViewById<android.widget.EditText>(R.id.dictationInput).setText(wrong)
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.findViewById<android.widget.TextView>(R.id.submitButton).performClick()
+        // 채점 화면은 비교 카드와 해설까지 길어져서, 한 장에 다 담기게 조금 길게 찍는다.
+        capture(activity.window.decorView, "pocket-study-preview-dictation-graded.png", taller = 3000)
     }
 
     @Test

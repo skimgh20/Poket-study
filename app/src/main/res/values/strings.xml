@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">포켓 스터디</string>
     <string name="app_mark_desc">몬스터볼</string>
+    <string name="dictation_listen_desc">받아쓰기 문장을 다시 들려줍니다</string>
+    <string name="dictation_hint_desc">첫 글자 힌트를 보여 줍니다</string>
+    <string name="dictation_input_desc">들은 문장을 적는 칸</string>
 </resources>

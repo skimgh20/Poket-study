@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.GridView
 import android.widget.ImageView
@@ -25,6 +27,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var engine: QuestionEngine
     private lateinit var images: ImageLoader
     private lateinit var adapter: CardGridAdapter
+
+    /** 받아쓰기 문장을 읽어 주는 TTS 도우미 (없거나 실패해도 null 로 두고 계속 동작) */
+    private var speech: Speech? = null
+
+    /** 과목 칩 순서 — 화면에 그린 순서와 같다. */
+    private val subjectOrder = listOf(
+        Subject.MATH, Subject.ENGLISH, Subject.KOREAN, Subject.DICTATION, Subject.MIX
+    )
 
     private var profile = Profile.BIG
     private var subject = Subject.MIX
@@ -69,6 +79,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var questionSub: TextView
     private lateinit var colorSwatch: View
     private lateinit var optionsGrid: GridLayout
+    private lateinit var dictationPanel: View
+    private lateinit var listenButton: TextView
+    private lateinit var hintButton: TextView
+    private lateinit var hintText: TextView
+    private lateinit var dictationInput: EditText
+    private lateinit var submitButton: TextView
+    private lateinit var dictationCompare: View
+    private lateinit var myAnswerText: TextView
+    private lateinit var answerText: TextView
+    private lateinit var dictationNote: TextView
     private lateinit var feedbackText: TextView
     private lateinit var nextButton: TextView
     private lateinit var resultPanel: View
@@ -102,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         engine = QuestionEngine()
         images = ImageLoader.get(this)
         profile = store.currentProfile()
+        speech = Speech(this)
 
         setContentView(R.layout.activity_main)
         bindViews()
@@ -116,6 +137,12 @@ class MainActivity : AppCompatActivity() {
         selectTab(TAB_STUDY)
         startQuiz()
         updateDex()
+    }
+
+    override fun onDestroy() {
+        speech?.shutdown()
+        speech = null
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -148,6 +175,7 @@ class MainActivity : AppCompatActivity() {
             findViewById(R.id.subjectMath),
             findViewById(R.id.subjectEnglish),
             findViewById(R.id.subjectKorean),
+            findViewById(R.id.subjectDictation),
             findViewById(R.id.subjectMix)
         )
         progressText = findViewById(R.id.progressText)
@@ -157,6 +185,16 @@ class MainActivity : AppCompatActivity() {
         questionSub = findViewById(R.id.questionSub)
         colorSwatch = findViewById(R.id.colorSwatch)
         optionsGrid = findViewById(R.id.optionsGrid)
+        dictationPanel = findViewById(R.id.dictationPanel)
+        listenButton = findViewById(R.id.listenButton)
+        hintButton = findViewById(R.id.hintButton)
+        hintText = findViewById(R.id.hintText)
+        dictationInput = findViewById(R.id.dictationInput)
+        submitButton = findViewById(R.id.submitButton)
+        dictationCompare = findViewById(R.id.dictationCompare)
+        myAnswerText = findViewById(R.id.myAnswerText)
+        answerText = findViewById(R.id.answerText)
+        dictationNote = findViewById(R.id.dictationNote)
         feedbackText = findViewById(R.id.feedbackText)
         nextButton = findViewById(R.id.nextButton)
         resultPanel = findViewById(R.id.resultPanel)
@@ -188,14 +226,17 @@ class MainActivity : AppCompatActivity() {
 
         subjectViews.forEachIndexed { index, view ->
             view.setOnClickListener {
-                subject = when (index) {
-                    0 -> Subject.MATH
-                    1 -> Subject.ENGLISH
-                    2 -> Subject.KOREAN
-                    else -> Subject.MIX
-                }
+                subject = subjectOrder[index]
                 startQuiz()
             }
+        }
+
+        listenButton.setOnClickListener { speakCurrent(showTipWhenUnavailable = true) }
+        hintButton.setOnClickListener { toggleHint() }
+        submitButton.setOnClickListener { onSubmitDictation() }
+        dictationInput.setOnEditorActionListener { _, _, _ ->
+            onSubmitDictation()
+            true
         }
 
         nextButton.setOnClickListener { onNext() }
@@ -253,12 +294,7 @@ class MainActivity : AppCompatActivity() {
         studyTitle.text = if (isSmall) "🐣 한글·숫자 놀이" else "오늘의 5문제"
         studySub.visibility = if (isSmall) View.VISIBLE else View.GONE
         subjectViews.forEachIndexed { index, view ->
-            val selected = subject == when (index) {
-                0 -> Subject.MATH
-                1 -> Subject.ENGLISH
-                2 -> Subject.KOREAN
-                else -> Subject.MIX
-            }
+            val selected = subject == subjectOrder[index]
             view.isSelected = selected
             view.setTextColor(if (selected) Color.parseColor("#0B1026") else Color.parseColor("#F5F7FF"))
         }
@@ -266,6 +302,8 @@ class MainActivity : AppCompatActivity() {
         questionCard.visibility = View.VISIBLE
         feedbackText.text = ""
         nextButton.visibility = View.GONE
+        speech?.stop()
+        hideDictationUi()
         session = QuizSession(engine.makeQuiz(profile, subject, 5))
         showQuestion()
     }
@@ -302,7 +340,118 @@ class MainActivity : AppCompatActivity() {
             colorSwatch.visibility = View.GONE
         }
 
+        if (q.isDictation) showDictation() else showChoices(q)
+    }
+
+    // ------------------------------------------------------------------ 받아쓰기
+
+    private fun showDictation() {
+        optionsGrid.visibility = View.GONE
+        optionsGrid.removeAllViews()
+        optionViews.clear()
+        dictationPanel.visibility = View.VISIBLE
+        dictationInput.setText("")
+        dictationInput.isEnabled = true
+        submitButton.isEnabled = true
+        submitButton.alpha = 1f
+        dictationCompare.visibility = View.GONE
+        hintButton.text = "💡 힌트 보기"
+        hintText.visibility = View.GONE
+        hintText.text = ""
+        listenButton.isEnabled = true
+        if (speech?.available == true) {
+            speakCurrent()
+        } else {
+            // 소리를 낼 수 없는 기기에서도 막히지 않게 첫 글자 힌트를 바로 보여 준다.
+            revealHint()
+        }
+    }
+
+    private fun showChoices(q: Question) {
+        hideDictationUi()
+        optionsGrid.visibility = View.VISIBLE
+        optionsGrid.removeAllViews()
+        optionViews.clear()
         buildOptions(q)
+    }
+
+    private fun hideDictationUi() {
+        if (::dictationPanel.isInitialized) dictationPanel.visibility = View.GONE
+        speech?.stop()
+    }
+
+    /** 지금 문제의 문장을 한국어로 천천히 읽어 준다. */
+    private fun speakCurrent(showTipWhenUnavailable: Boolean = false) {
+        val q = session?.current() ?: return
+        if (!q.isDictation) return
+        val helper = speech
+        val spoken = helper?.speak(q.speakText) == true
+        if (!spoken) {
+            if (showTipWhenUnavailable) {
+                Toast.makeText(this, "이 기기에서는 소리가 나지 않아요. 힌트를 보고 풀어 봐요 💡", Toast.LENGTH_LONG).show()
+            }
+            revealHint()
+        }
+    }
+
+    private fun toggleHint() {
+        if (hintText.visibility == View.VISIBLE) {
+            hintText.visibility = View.GONE
+            hintButton.text = "💡 힌트 보기"
+        } else {
+            revealHint()
+        }
+    }
+
+    /** 첫 글자만 보여 주는 힌트를 띄운다. */
+    private fun revealHint() {
+        val item = session?.current()?.dictation ?: return
+        hintText.text = "첫 글자 힌트: ${item.firstLetterHint}"
+        hintText.visibility = View.VISIBLE
+        hintButton.text = "💡 힌트 숨기기"
+    }
+
+    /** 아이가 직접 적은 답을 채점한다. */
+    private fun onSubmitDictation() {
+        val s = session ?: return
+        val q = s.current() ?: return
+        val item = q.dictation ?: return
+        if (s.hasAnsweredCurrent) return
+
+        val typed = dictationInput.text?.toString().orEmpty()
+        if (DictationGrader.normalize(typed).isEmpty()) {
+            Toast.makeText(this, "적은 답이 없어요. 들은 대로 적어 봐요!", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val correct = s.submitText(typed) ?: return
+        dictationInput.isEnabled = false
+        submitButton.isEnabled = false
+        submitButton.alpha = 0.5f
+        hideKeyboard()
+
+        if (correct) {
+            feedbackText.setTextColor(Color.parseColor("#42D392"))
+            feedbackText.text = "정답이야! 🎉  ${q.explanation}"
+            dictationCompare.visibility = View.GONE
+        } else {
+            feedbackText.setTextColor(Color.parseColor("#FF8A9B"))
+            feedbackText.text = "아쉽다! 어디가 달랐는지 봐 봐"
+            dictationCompare.visibility = View.VISIBLE
+            myAnswerText.text = "내가 쓴 답: ${DictationGrader.normalize(typed)}"
+            answerText.text = "정답: ${item.sentence}"
+            dictationNote.text = DictationGrader.note(typed, item.sentence)
+        }
+        nextButton.visibility = View.VISIBLE
+        nextButton.text = if (s.currentIndex + 1 >= s.total) "결과 보기 →" else "다음 문제 →"
+        progressText.text = "문제 ${s.currentIndex + 1} / ${s.total}   ·   맞힌 문제 ${s.correctCount}"
+    }
+
+    private fun hideKeyboard() {
+        runCatching {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(dictationInput.windowToken, 0)
+        }
     }
 
     private fun buildOptions(q: Question) {
@@ -383,7 +532,9 @@ class MainActivity : AppCompatActivity() {
 
         questionCard.visibility = View.GONE
         optionsGrid.removeAllViews()
+        optionsGrid.visibility = View.VISIBLE
         optionViews.clear()
+        hideDictationUi()
         feedbackText.text = ""
         nextButton.visibility = View.GONE
         colorSwatch.visibility = View.GONE
@@ -459,6 +610,15 @@ class MainActivity : AppCompatActivity() {
 
     /** 테스트에서 등급 필터 칩을 누를 수 있게 열어 둔다. */
     internal fun filterChip(filter: DexFilter): TextView = filterChips.getValue(filter)
+
+    /** 테스트·미리보기에서 지금 문제를 확인할 수 있게 열어 둔다. */
+    internal fun currentQuestion(): Question? = session?.current()
+
+    /** 테스트·미리보기에서 받아쓰기 세트를 바로 시작할 수 있게 열어 둔다. */
+    internal fun startSubject(next: Subject) {
+        subject = next
+        startQuiz()
+    }
 
     private fun updateDex() {
         val owned = store.collection(profile)

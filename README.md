@@ -1,14 +1,14 @@
 # 🐙 포켓 스터디 (Pocket Study)
 
 아이들이 **공부를 5문제 끝내면 포켓몬 카드팩을 뜯는** 안드로이드 학습 앱입니다.
-큰아이(초등)는 수학·영어·맞춤법을, 작은아이(5세)는 그림으로 한글·숫자를 익히고,
+큰아이(초등)는 수학·영어·맞춤법·받아쓰기를, 작은아이(5세)는 그림으로 한글·숫자를 익히고,
 모은 카드는 실제 한국판 포켓몬 카드 **360장 도감**에 차곡차곡 쌓입니다.
 
 [![Latest release](https://img.shields.io/github/v/release/skimgh20/Poket-study?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=FFCB05)](https://github.com/skimgh20/Poket-study/releases/latest)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84?logo=android&logoColor=white)](#빌드-환경)
 [![Kotlin](https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?logo=kotlin&logoColor=white)]()
 
-**현재 버전: v1.3.0 (versionCode 4)** · 📥 [APK 바로 받기](https://github.com/skimgh20/Poket-study/releases/latest/download/pocket-study-debug.apk)
+**현재 버전: v1.4.0 (versionCode 5)** · 📥 [APK 바로 받기](https://github.com/skimgh20/Poket-study/releases/latest/download/pocket-study-debug.apk)
 
 ---
 
@@ -23,7 +23,7 @@
   <tr>
     <td align="center"><img src="docs/screenshots/pack-tear.png" width="230"><br><b>부스터팩 찢기</b></td>
     <td align="center"><img src="docs/screenshots/dex.png" width="230"><br><b>한국판 카드 도감</b></td>
-    <td></td>
+    <td align="center"><img src="docs/screenshots/dictation.png" width="230"><br><b>받아쓰기 · 듣고 적기</b></td>
   </tr>
 </table>
 
@@ -35,7 +35,24 @@
 - **수학** — 두 자리 덧셈·뺄셈, 구구단 곱셈, 나눗셈
 - **영어** — 낱말의 뜻 맞히기 / 뜻에 맞는 낱말 고르기
 - **맞춤법** — 자주 틀리는 표기를 고르는 문제
-- **종합** — 수학·영어·맞춤법이 섞여 나오는 5문제 한 판
+- **받아쓰기** — 불러 주는 문장을 듣고 직접 적는 문제 (아래 설명)
+- **종합** — 수학·영어·맞춤법·받아쓰기가 섞여 나오는 5문제 한 판
+
+### ✏️ 받아쓰기 (v1.4.0 새 기능)
+초등 2~3학년 눈높이 문장 **60개**를 담았습니다. 받침·겹받침, 띄어쓰기,
+이중모음, 자주 틀리는 말(`안 돼요` · `어떡해` · `며칠` · `금세` · `깨끗이` 등)이 골고루 섞여 있습니다.
+
+| 요소 | 동작 |
+| --- | --- |
+| 🔊 읽어 주기 | 문제가 뜨면 Android 기본 TTS(`Locale.KOREAN`)로 문장을 **0.8배속**으로 천천히 읽어 줍니다. `🔊 다시 듣기` 로 언제든 다시 들을 수 있습니다. |
+| 💡 힌트 | 문제 카드에 `띄어쓰기 2곳 · 총 9글자 · 자주 틀리는 말` 이 늘 보이고, `💡 힌트 보기` 를 누르면 첫 글자 힌트(`떡○○가 먹○ 싶○○`)가 열립니다. |
+| ⌨️ 직접 입력 | 보기 대신 한글 키보드로 적고 `제출하기` 를 누릅니다. |
+| ✅ 채점 | 앞뒤 공백을 지우고 연속 공백을 1칸으로 정리해 비교합니다. 틀리면 `내가 쓴 답` / `정답` 을 나란히 보여 주고, 글자 수·띄어쓰기 중 어디가 다른지 한 줄로 짚어 줍니다. |
+| 🎁 보상 | 기존과 똑같이 정답 10⭐, 만점 +10⭐, 카드팩 1개(만점 +1개)입니다. |
+
+> 기기에 한국어 TTS 엔진이 없거나 소리를 낼 수 없어도 앱은 그대로 동작합니다.
+> 그때는 첫 글자 힌트가 자동으로 열려서 소리 없이도 문제를 풀 수 있습니다.
+> 기존 카드 ID·별·카드팩·도감 저장 데이터(`SharedPreferences`)는 그대로 이어집니다.
 
 ### 🐣 작은아이 · 유아 (5세)
 그림 이모지와 큰 글씨로 혼자서도 풀 수 있는 5문제 한 판.
@@ -119,7 +136,7 @@ Android Studio에서는 **File → Open** 으로 이 폴더를 열고 ▶ 실행
 ### 단위 테스트
 
 ```bash
-./gradlew test          # JUnit + Robolectric (문제 생성·보상·팩 확률·프로필 저장 등)
+./gradlew test          # JUnit + Robolectric (문제 생성·받아쓰기 채점·보상·팩 확률·프로필 저장 등)
 ```
 
 ---
@@ -148,7 +165,8 @@ app/src/main/java/com/skimgh20/pocketstudy/
 ├── MainActivity.kt      # 공부 · 카드팩 · 도감 3개 탭, 퀴즈 진행과 보상 지급
 ├── PackActivity.kt      # 카드팩 개봉 화면 (찢기 → 3장 공개 → 3D 플립)
 ├── BoosterPackView.kt   # 부스터팩 찢기 커스텀 뷰
-├── Questions.kt         # 문제은행·문제 생성기·보상 규칙
+├── Questions.kt         # 문제은행·문제 생성기·받아쓰기 채점·보상 규칙
+├── Speech.kt            # 받아쓰기 문장 TTS (한국어·천천히, 실패해도 안전)
 ├── Cards.kt             # 카드 10등급 모델과 assets JSON 로더
 ├── PackOpener.kt        # 팩 3장 등급 추첨 규칙 (3번째 장 R 이상 보장)
 ├── ProfileStore.kt      # 큰아이/작은아이별 포인트·팩·도감 저장

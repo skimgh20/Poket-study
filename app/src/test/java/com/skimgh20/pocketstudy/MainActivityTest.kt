@@ -1,6 +1,7 @@
 package com.skimgh20.pocketstudy
 
 import android.view.View
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.GridView
 import android.widget.TextView
@@ -49,8 +50,15 @@ class MainActivityTest {
     fun fiveAnswersFinishQuizAndGrantPack() {
         val grid = activity.findViewById<GridLayout>(R.id.optionsGrid)
         repeat(5) {
-            assertEquals("보기 4개", 4, grid.childCount)
-            grid.getChildAt(0).performClick()
+            if (grid.childCount > 0) {
+                assertEquals("보기 4개", 4, grid.childCount)
+                grid.getChildAt(0).performClick()
+            } else {
+                // 종합에 섞여 나온 받아쓰기 문제는 정답을 적고 제출한다.
+                val answer = activity.currentQuestion()!!.correctAnswer
+                activity.findViewById<EditText>(R.id.dictationInput).setText(answer)
+                activity.findViewById<TextView>(R.id.submitButton).performClick()
+            }
             val feedback = text(R.id.feedbackText)
             assertTrue("채점 결과가 보여야 한다", feedback.contains("정답") || feedback.contains("아쉽"))
             activity.findViewById<TextView>(R.id.nextButton).performClick()
