@@ -41,22 +41,45 @@ class ProfileStore(
         next
     }
 
-    // ---------- 카드팩 ----------
-    fun packs(profile: Profile): Int = prefs.getInt(key(profile, "packs"), 0)
+    /**
+     * 별을 쓴다. 별이 모자라면 하나도 깎지 않고 false 를 돌려준다.
+     * (상점에서 확인 없이 별만 사라지는 일이 없도록 한 번에 처리한다.)
+     */
+    fun spendPoints(profile: Profile, amount: Int): Boolean = synchronized(lock) {
+        if (amount <= 0) return true
+        val current = points(profile)
+        if (current < amount) return false
+        prefs.edit().putInt(key(profile, "points"), current - amount).apply()
+        true
+    }
 
-    fun addPacks(profile: Profile, amount: Int): Int = synchronized(lock) {
-        val next = (packs(profile) + amount).coerceAtLeast(0)
-        prefs.edit().putInt(key(profile, "packs"), next).apply()
+    // ---------- 카드팩 ----------
+    /** 일반 팩 개수 (공부를 마치면 받는 팩) */
+    fun packs(profile: Profile): Int = packs(profile, PackKind.BASIC)
+
+    fun packs(profile: Profile, kind: PackKind): Int =
+        prefs.getInt(key(profile, "packs" + kind.storeSuffix), 0)
+
+    fun addPacks(profile: Profile, amount: Int): Int = addPacks(profile, amount, PackKind.BASIC)
+
+    fun addPacks(profile: Profile, amount: Int, kind: PackKind): Int = synchronized(lock) {
+        val next = (packs(profile, kind) + amount).coerceAtLeast(0)
+        prefs.edit().putInt(key(profile, "packs" + kind.storeSuffix), next).apply()
         next
     }
 
     /** 팩 1개를 소모한다. 팩이 없으면 false. */
-    fun takePack(profile: Profile): Boolean = synchronized(lock) {
-        val current = packs(profile)
+    fun takePack(profile: Profile): Boolean = takePack(profile, PackKind.BASIC)
+
+    fun takePack(profile: Profile, kind: PackKind): Boolean = synchronized(lock) {
+        val current = packs(profile, kind)
         if (current <= 0) return false
-        prefs.edit().putInt(key(profile, "packs"), current - 1).apply()
+        prefs.edit().putInt(key(profile, "packs" + kind.storeSuffix), current - 1).apply()
         true
     }
+
+    /** 상점에서 산 팩까지 합친 전체 보유 팩 */
+    fun totalPacks(profile: Profile): Int = PackKind.values().sumOf { packs(profile, it) }
 
     // ---------- 도감 ----------
     /** cardId -> 보유 장수 */
@@ -133,6 +156,30 @@ class ProfileStore(
         prefs.edit().putInt(key(profile, "opened"), openedPacks(profile) + amount).apply()
     }
 
+    // ---------- 카드 배틀 기록 ----------
+    fun battleWins(profile: Profile): Int = prefs.getInt(key(profile, "battleWins"), 0)
+
+    fun battleLosses(profile: Profile): Int = prefs.getInt(key(profile, "battleLosses"), 0)
+
+    /** 지금 연승 (지면 0으로 돌아간다) */
+    fun battleStreak(profile: Profile): Int = prefs.getInt(key(profile, "battleStreak"), 0)
+
+    fun battleBestStreak(profile: Profile): Int = prefs.getInt(key(profile, "battleBestStreak"), 0)
+
+    /** 배틀 한 판의 결과를 기록한다. 이기면 연승이 늘고, 지면 연승이 0이 된다. */
+    fun addBattleResult(profile: Profile, won: Boolean) = synchronized(lock) {
+        val wins = battleWins(profile) + if (won) 1 else 0
+        val losses = battleLosses(profile) + if (won) 0 else 1
+        val streak = if (won) battleStreak(profile) + 1 else 0
+        val best = maxOf(battleBestStreak(profile), streak)
+        prefs.edit()
+            .putInt(key(profile, "battleWins"), wins)
+            .putInt(key(profile, "battleLosses"), losses)
+            .putInt(key(profile, "battleStreak"), streak)
+            .putInt(key(profile, "battleBestStreak"), best)
+            .apply()
+    }
+
     /** 테스트·초기화용 */
     fun reset(profile: Profile) = synchronized(lock) {
         prefs.edit()
@@ -142,6 +189,12 @@ class ProfileStore(
             .remove(key(profile, "answered"))
             .remove(key(profile, "correct"))
             .remove(key(profile, "opened"))
+            .remove(key(profile, "packs_rare"))
+            .remove(key(profile, "packs_master"))
+            .remove(key(profile, "battleWins"))
+            .remove(key(profile, "battleLosses"))
+            .remove(key(profile, "battleStreak"))
+            .remove(key(profile, "battleBestStreak"))
             .apply()
     }
 

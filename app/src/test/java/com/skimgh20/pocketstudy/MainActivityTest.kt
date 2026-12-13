@@ -99,7 +99,7 @@ class MainActivityTest {
         store.addPacks(Profile.BIG, 2)
         controller.pause().resume()
         activity.findViewById<TextView>(R.id.tabPack).performClick()
-        assertEquals("가진 카드팩 2개", text(R.id.packCountText))
+        assertEquals("가진 일반 팩 2개", text(R.id.packCountText))
         assertEquals(1f, openButton.alpha, 0.01f)
     }
 

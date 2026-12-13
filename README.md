@@ -3,12 +3,13 @@
 아이들이 **공부를 5문제 끝내면 포켓몬 카드팩을 뜯는** 안드로이드 학습 앱입니다.
 큰아이(초등)는 수학·영어·맞춤법·받아쓰기를, 작은아이(5세)는 그림으로 한글·숫자를 익히고,
 모은 카드는 실제 한국판 포켓몬 카드 **360장 도감**에 차곡차곡 쌓입니다.
+공부로 모은 별로 **더 좋은 카드팩을 사는 별 상점**과, 모은 카드로 컴퓨터와 붙는 **AI 카드 배틀**도 있습니다.
 
 [![Latest release](https://img.shields.io/github/v/release/skimgh20/Poket-study?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=FFCB05)](https://github.com/skimgh20/Poket-study/releases/latest)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84?logo=android&logoColor=white)](#빌드-환경)
 [![Kotlin](https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?logo=kotlin&logoColor=white)]()
 
-**현재 버전: v1.4.0 (versionCode 5)** · 📥 [APK 바로 받기](https://github.com/skimgh20/Poket-study/releases/latest/download/pocket-study-debug.apk)
+**현재 버전: v1.5.0 (versionCode 6)** · 📥 [APK 바로 받기](https://github.com/skimgh20/Poket-study/releases/latest/download/pocket-study-debug.apk)
 
 ---
 
@@ -24,6 +25,11 @@
     <td align="center"><img src="docs/screenshots/pack-tear.png" width="230"><br><b>부스터팩 찢기</b></td>
     <td align="center"><img src="docs/screenshots/dex.png" width="230"><br><b>한국판 카드 도감</b></td>
     <td align="center"><img src="docs/screenshots/dictation.png" width="230"><br><b>받아쓰기 · 듣고 적기</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/shop.png" width="230"><br><b>별 상점 · 더 좋은 팩</b></td>
+    <td align="center"><img src="docs/screenshots/battle.png" width="230"><br><b>AI 카드 배틀</b></td>
+    <td align="center"></td>
   </tr>
 </table>
 
@@ -79,12 +85,53 @@
 - 팩 윗부분을 옆으로 밀어 **찢으면** 절취선이 빛을 남기며 날아가는 모션
 - 카드 3장이 뒷면으로 나오고, 한 장씩 탭해서 **3D 플립**으로 확인
 - 등급이 높은 카드는 뒤집기 전부터 테두리가 등급 색으로 빛납니다
-- 1~2번째 장은 C·U 위주, **3번째 장은 R 이상 보장**
+- 일반 팩은 1~2번째 장은 C·U 위주, **3번째 장은 R 이상 보장**
 
-| 자리 | 등급 확률 |
+| 자리 | 등급 확률 (일반 팩) |
 | --- | --- |
 | 1~2번째 | C 62% · U 30% · R 6% · RR 1.5% · AR 0.5% |
 | 3번째 (보장) | R 55% · RR 20% · AR 10% · SR 8% · SAR 3% · UR 1.5% · S 2% · SSR 0.5% |
+
+### 🛒 별 상점 (v1.5.0 새 기능)
+공부해서 모은 **별(⭐)로 카드팩을 삽니다.** `카드팩` 탭을 아래로 내리면 상점이 있습니다.
+
+| 상품 | 가격 | 보장 |
+| --- | ---: | --- |
+| 🎁 일반 팩 | ⭐ 50 | 카드 3장 · 마지막 1장 **R 이상** |
+| 💎 레어 스페셜 팩 | ⭐ 120 | 카드 3장 · **RR 이상 1장 확정** |
+| 🌟 초희귀 마스터 팩 | ⭐ 250 | 카드 3장 · **SR 이상 1장 확정!** |
+
+- 사면 별이 바로 깎이고, 산 팩은 **바로 뜯는 화면**으로 넘어갑니다. (뒤로 나오면 팩은 그대로 남아 있어요)
+- 별이 모자라면 **몇 개 모자란지** 알려 줍니다. (예: `별이 220개 모자라요`)
+- 팩 찢기 모션·도감 저장은 기존 카드팩과 똑같은 화면을 그대로 씁니다.
+- 일반 팩 외에 산 특별팩은 상점 아래 `내가 산 특별팩` 에서 따로 뜯을 수 있습니다.
+- 별·팩은 큰아이 / 작은아이 **프로필별로 따로** 쌓입니다.
+
+### ⚔️ AI 카드 배틀 (v1.5.0 새 기능)
+도감에 모은 카드 **1장**을 골라 🤖 컴퓨터 카드와 1 대 1 턴제 대결을 합니다. (하단 `⚔️ 배틀` 탭)
+
+| 항목 | 내용 |
+| --- | --- |
+| 시작 | 보유 카드가 1장 이상이면 바로 가능. 0장이면 `먼저 팩을 열어 카드를 모아 보자!` 안내 |
+| 내 차례 | ⚔️ **공격** · 💥 **필살기**(한 판에 한 번, 공격력×2+4) · 🛡️ **방어**(3번까지, 받는 피해 절반 + 체력 회복) 중 하나 |
+| 반격 | 내가 행동하면 컴퓨터가 이어서 공격·필살기·방어로 반격합니다 |
+| 이펙트 | 카드가 앞으로 튀어나가고, 맞은 카드 위에 `−12` 피해가 떠오르며 체력 바가 줄어듭니다 |
+| 보상 | 이기면 **⭐ 15개**. 져도 잃는 별은 없고 `다시 도전!` 으로 바로 재대결 |
+| 상대 | 내 카드와 등급이 1단계 안쪽인 카드 중에서 골라, 너무 세거나 약한 상대가 나오지 않습니다 |
+| 기록 | 승·패·연승·최고 연승이 프로필별로 쌓입니다 |
+
+**등급별 배틀 능력치** — 높은 등급 카드를 뽑을수록 배틀이 유리합니다.
+
+| 등급 | HP | 공격 | 등급 | HP | 공격 |
+| --- | ---: | ---: | --- | ---: | ---: |
+| C | 80 | 12 | SR | 170 | 27 |
+| U | 90 | 14 | SAR | 185 | 30 |
+| R | 110 | 17 | UR | 195 | 32 |
+| RR | 130 | 20 | S | 200 | 34 |
+| AR | 140 | 22 | SSR | 210 | 37 |
+
+> 배틀에서 이긴 별도 공부로 모은 별과 같은 ⭐입니다. 배틀만 반복해도 되지만,
+> 한 판에 ⭐ 15개라 5문제(최대 ⭐ 60)를 푸는 편이 훨씬 이득입니다.
 
 ### 📔 한국판 카드 도감
 - **실제 한국판 포켓몬 카드 360장** (6개 세트) 수록
@@ -136,7 +183,7 @@ Android Studio에서는 **File → Open** 으로 이 폴더를 열고 ▶ 실행
 ### 단위 테스트
 
 ```bash
-./gradlew test          # JUnit + Robolectric (문제 생성·받아쓰기 채점·보상·팩 확률·프로필 저장 등)
+./gradlew test          # JUnit + Robolectric 155개 (문제 생성·받아쓰기 채점·보상·팩 확률·별 상점·배틀·프로필 저장 등)
 ```
 
 ---
@@ -162,15 +209,18 @@ adb install -r pocket-study-debug.apk
 
 ```
 app/src/main/java/com/skimgh20/pocketstudy/
-├── MainActivity.kt      # 공부 · 카드팩 · 도감 3개 탭, 퀴즈 진행과 보상 지급
-├── PackActivity.kt      # 카드팩 개봉 화면 (찢기 → 3장 공개 → 3D 플립)
+├── MainActivity.kt      # 공부 · 카드팩(+별 상점) · 도감 · 배틀 4개 탭, 퀴즈 진행과 보상 지급
+├── PackActivity.kt      # 카드팩 개봉 화면 (찢기 → 3장 공개 → 3D 플립, 팩 종류별 보장 등급)
+├── BattleActivity.kt    # AI 카드 배틀 화면 (카드 고르기 → 공격/필살기/방어 → 승패)
 ├── BoosterPackView.kt   # 부스터팩 찢기 커스텀 뷰
 ├── Questions.kt         # 문제은행·문제 생성기·받아쓰기 채점·보상 규칙
 ├── Speech.kt            # 받아쓰기 문장 TTS (한국어·천천히, 실패해도 안전)
 ├── Cards.kt             # 카드 10등급 모델과 assets JSON 로더
-├── PackOpener.kt        # 팩 3장 등급 추첨 규칙 (3번째 장 R 이상 보장)
-├── ProfileStore.kt      # 큰아이/작은아이별 포인트·팩·도감 저장
-├── CardGridAdapter.kt   # 도감 그리드
+├── PackOpener.kt        # 팩 3장 등급 추첨 규칙 (일반 R · 레어 RR · 마스터 SR 이상 보장)
+├── Shop.kt              # 별 상점 상품(팩 종류·가격)과 구매 규칙
+├── Battle.kt            # 배틀 규칙 (등급별 HP·공격, 필살기·방어, 승패, 상대 고르기)
+├── ProfileStore.kt      # 큰아이/작은아이별 별·팩·도감·배틀 전적 저장
+├── CardGridAdapter.kt   # 도감·배틀 카드 고르기 그리드
 ├── CardSlotLayout.kt    # 카드 슬롯 레이아웃
 ├── ImageLoader.kt       # 카드 그림 로더 (메모리 + 디스크 캐시)
 └── GradeStyle.kt        # 등급별 색·배지 스타일

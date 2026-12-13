@@ -1,6 +1,7 @@
 package com.skimgh20.pocketstudy
 
 import android.animation.ObjectAnimator
+import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
@@ -63,11 +64,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabStudy: TextView
     private lateinit var tabPack: TextView
     private lateinit var tabDex: TextView
+    private lateinit var tabBattle: TextView
 
     // 공부 화면
     private lateinit var screenStudy: View
     private lateinit var screenPack: View
     private lateinit var screenDex: View
+    private lateinit var screenBattle: View
     private lateinit var subjectRow: View
     private lateinit var studyTitle: TextView
     private lateinit var studySub: TextView
@@ -104,6 +107,25 @@ class MainActivity : AppCompatActivity() {
     private lateinit var packNeedHint: TextView
     private lateinit var goDexButton: TextView
 
+    // 별 상점
+    private lateinit var shopStarText: TextView
+    private lateinit var shopOwnedBasic: TextView
+    private lateinit var shopOwnedRare: TextView
+    private lateinit var shopOwnedMaster: TextView
+    private lateinit var shopBuyBasic: TextView
+    private lateinit var shopBuyRare: TextView
+    private lateinit var shopBuyMaster: TextView
+    private lateinit var specialPackTitle: TextView
+    private lateinit var openRarePackButton: TextView
+    private lateinit var openMasterPackButton: TextView
+
+    // 배틀 화면
+    private lateinit var battleMineText: TextView
+    private lateinit var battleRecordText: TextView
+    private lateinit var startBattleButton: TextView
+    private lateinit var battleNeedHint: TextView
+    private lateinit var battleGoPackButton: TextView
+
     // 도감 화면
     private lateinit var dexProgress: TextView
     private lateinit var dexTopCount: TextView
@@ -114,6 +136,7 @@ class MainActivity : AppCompatActivity() {
 
     private val studyReturnCode = 1001
     private val packReturnCode = 1002
+    private val battleReturnCode = 1003
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -152,8 +175,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::store.isInitialized) {
             updateHeader()
-            if (currentTab == TAB_PACK) updatePackTab()
+            if (currentTab == TAB_PACK) {
+                updatePackTab()
+                updateShop()
+            }
             if (currentTab == TAB_DEX) updateDex()
+            if (currentTab == TAB_BATTLE) updateBattleTab()
         }
     }
 
@@ -167,10 +194,12 @@ class MainActivity : AppCompatActivity() {
         tabStudy = findViewById(R.id.tabStudy)
         tabPack = findViewById(R.id.tabPack)
         tabDex = findViewById(R.id.tabDex)
+        tabBattle = findViewById(R.id.tabBattle)
 
         screenStudy = findViewById(R.id.screenStudy)
         screenPack = findViewById(R.id.screenPack)
         screenDex = findViewById(R.id.screenDex)
+        screenBattle = findViewById(R.id.screenBattle)
         subjectRow = findViewById(R.id.subjectRow)
         studyTitle = findViewById(R.id.studyTitle)
         studySub = findViewById(R.id.studySub)
@@ -212,6 +241,23 @@ class MainActivity : AppCompatActivity() {
         packNeedHint = findViewById(R.id.packNeedHint)
         goDexButton = findViewById(R.id.goDexButton)
 
+        shopStarText = findViewById(R.id.shopStarText)
+        shopOwnedBasic = findViewById(R.id.shopOwnedBasic)
+        shopOwnedRare = findViewById(R.id.shopOwnedRare)
+        shopOwnedMaster = findViewById(R.id.shopOwnedMaster)
+        shopBuyBasic = findViewById(R.id.shopBuyBasic)
+        shopBuyRare = findViewById(R.id.shopBuyRare)
+        shopBuyMaster = findViewById(R.id.shopBuyMaster)
+        specialPackTitle = findViewById(R.id.specialPackTitle)
+        openRarePackButton = findViewById(R.id.openRarePackButton)
+        openMasterPackButton = findViewById(R.id.openMasterPackButton)
+
+        battleMineText = findViewById(R.id.battleMineText)
+        battleRecordText = findViewById(R.id.battleRecordText)
+        startBattleButton = findViewById(R.id.startBattleButton)
+        battleNeedHint = findViewById(R.id.battleNeedHint)
+        battleGoPackButton = findViewById(R.id.battleGoPackButton)
+
         dexProgress = findViewById(R.id.dexProgress)
         dexTopCount = findViewById(R.id.dexTopCount)
         dexBar = findViewById(R.id.dexBar)
@@ -226,6 +272,7 @@ class MainActivity : AppCompatActivity() {
         tabStudy.setOnClickListener { selectTab(TAB_STUDY) }
         tabPack.setOnClickListener { selectTab(TAB_PACK) }
         tabDex.setOnClickListener { selectTab(TAB_DEX) }
+        tabBattle.setOnClickListener { selectTab(TAB_BATTLE) }
 
         subjectViews.forEachIndexed { index, view ->
             view.setOnClickListener {
@@ -248,6 +295,17 @@ class MainActivity : AppCompatActivity() {
 
         packOpenButton.setOnClickListener { openPackScreen() }
         goDexButton.setOnClickListener { selectTab(TAB_DEX) }
+
+        // 별 상점
+        shopBuyBasic.setOnClickListener { onBuy(PackKind.BASIC) }
+        shopBuyRare.setOnClickListener { onBuy(PackKind.RARE) }
+        shopBuyMaster.setOnClickListener { onBuy(PackKind.MASTER) }
+        openRarePackButton.setOnClickListener { openPackOfKind(PackKind.RARE) }
+        openMasterPackButton.setOnClickListener { openPackOfKind(PackKind.MASTER) }
+
+        // 배틀
+        startBattleButton.setOnClickListener { startBattle() }
+        battleGoPackButton.setOnClickListener { selectTab(TAB_PACK) }
 
         dexGrid.onItemClickListener = android.widget.AdapterView.OnItemClickListener { _, _, position, _ ->
             val card = adapter.getItem(position)
@@ -273,7 +331,11 @@ class MainActivity : AppCompatActivity() {
         updateHeader()
         startQuiz()
         updateDex()
-        if (currentTab == TAB_PACK) updatePackTab()
+        if (currentTab == TAB_PACK) {
+            updatePackTab()
+            updateShop()
+        }
+        if (currentTab == TAB_BATTLE) updateBattleTab()
         Toast.makeText(this, "${next.emoji} ${next.shortLabel} 모드로 바꿨어요", Toast.LENGTH_SHORT).show()
     }
 
@@ -286,7 +348,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateHeader() {
         pointsChip.text = "⭐ ${store.points(profile)}"
-        packsChip.text = "🎁 ${store.packs(profile)}"
+        packsChip.text = "🎁 ${store.totalPacks(profile)}"
     }
 
     // ------------------------------------------------------------------ 공부
@@ -559,28 +621,141 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePackTab() {
         val count = store.packs(profile)
-        packCountText.text = "가진 카드팩 ${count}개"
+        packCountText.text = "가진 일반 팩 ${count}개"
         packOpenButton.isEnabled = count > 0
         packOpenButton.alpha = if (count > 0) 1f else 0.45f
         packOpenButton.text = if (count > 0) "팩 뜯기" else "팩이 없어요"
         packNeedHint.text = if (count > 0) {
             "팩을 뜯고 카드를 한 장씩 뒤집어 봐요!"
         } else {
-            "공부를 5문제 마치면 팩을 받을 수 있어요"
+            "공부를 5문제 마치면 일반 팩을 받을 수 있어요. 아래 별 상점에서 더 좋은 팩도 살 수 있어요!"
         }
     }
 
-    private fun openPackScreen() {
+    private fun openPackScreen() = openPackOfKind(PackKind.BASIC)
+
+    /** 팩 종류별로 개봉 화면을 연다. (찢기 모션·도감 저장은 PackActivity 가 그대로 맡는다) */
+    private fun openPackOfKind(kind: PackKind) {
         updatePackTab()
-        if (store.packs(profile) <= 0) {
+        updateShop()
+        if (store.packs(profile, kind) <= 0) {
             Toast.makeText(this, "카드팩이 없어요. 공부를 5문제 마치면 팩을 받아요!", Toast.LENGTH_SHORT).show()
-            selectTab(TAB_STUDY)
             return
         }
         val intent = Intent(this, PackActivity::class.java)
         intent.putExtra(PackActivity.EXTRA_PROFILE, profile.key)
+        intent.putExtra(PackActivity.EXTRA_PACK_KIND, kind.key)
         @Suppress("DEPRECATION")
         startActivityForResult(intent, packReturnCode)
+    }
+
+    // ------------------------------------------------------------------ 별 상점
+
+    private fun updateShop() {
+        if (!::shopStarText.isInitialized) return
+        val stars = store.points(profile)
+        shopStarText.text = "⭐ $stars"
+        shopOwnedBasic.text = "가진 팩 ${store.packs(profile, PackKind.BASIC)}개"
+        shopOwnedRare.text = "가진 팩 ${store.packs(profile, PackKind.RARE)}개"
+        shopOwnedMaster.text = "가진 팩 ${store.packs(profile, PackKind.MASTER)}개"
+
+        buyButton(PackKind.BASIC).alpha = if (stars >= PackKind.BASIC.price) 1f else 0.5f
+        buyButton(PackKind.RARE).alpha = if (stars >= PackKind.RARE.price) 1f else 0.5f
+        buyButton(PackKind.MASTER).alpha = if (stars >= PackKind.MASTER.price) 1f else 0.5f
+
+        val rare = store.packs(profile, PackKind.RARE)
+        val master = store.packs(profile, PackKind.MASTER)
+        specialPackTitle.visibility = if (rare + master > 0) View.VISIBLE else View.GONE
+        openRarePackButton.visibility = if (rare > 0) View.VISIBLE else View.GONE
+        openRarePackButton.text = "💎 레어 스페셜 팩 ${rare}개 뜯기"
+        openMasterPackButton.visibility = if (master > 0) View.VISIBLE else View.GONE
+        openMasterPackButton.text = "🌟 초희귀 마스터 팩 ${master}개 뜯기"
+    }
+
+    private fun buyButton(kind: PackKind): TextView = when (kind) {
+        PackKind.BASIC -> shopBuyBasic
+        PackKind.RARE -> shopBuyRare
+        PackKind.MASTER -> shopBuyMaster
+    }
+
+    /** 상품 버튼 — 별이 모자라면 모자란 만큼 알려 주고, 충분하면 한 번 더 물어본다. */
+    private fun onBuy(kind: PackKind) {
+        val stars = store.points(profile)
+        if (stars < kind.price) {
+            Toast.makeText(
+                this,
+                Shop.shortMessage(ShopResult.NotEnough(kind, stars, kind.price - stars)),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("${kind.emoji} ${kind.label}")
+            .setMessage(
+                "⭐${kind.price}을 써서 ${kind.label}을 살까요?\n" +
+                    "${kind.blurb}\n\n지금 ⭐${stars} → 구매 후 ⭐${stars - kind.price}"
+            )
+            .setPositiveButton("살래요") { _, _ -> buy(kind) }
+            .setNegativeButton("그만", null)
+            .show()
+    }
+
+    private fun buy(kind: PackKind) {
+        when (val result = Shop.buy(store, profile, kind)) {
+            is ShopResult.NotEnough -> Toast.makeText(
+                this, Shop.shortMessage(result), Toast.LENGTH_LONG
+            ).show()
+
+            is ShopResult.Bought -> {
+                updateHeader()
+                updatePackTab()
+                updateShop()
+                Toast.makeText(this, Shop.boughtMessage(result), Toast.LENGTH_SHORT).show()
+                // 산 팩은 바로 뜯어 볼 수 있게 개봉 화면으로 넘긴다. (뒤로 나오면 팩은 그대로 남아 있다)
+                openPackOfKind(kind)
+            }
+        }
+    }
+
+    /** 테스트·미리보기에서 상점 버튼을 바로 누를 수 있게 열어 둔다. */
+    internal fun shopBuy(kind: PackKind): TextView = buyButton(kind)
+
+    // ------------------------------------------------------------------ 배틀
+
+    private fun updateBattleTab() {
+        if (!::battleMineText.isInitialized) return
+        val owned = store.distinctOwned(profile)
+        val wins = store.battleWins(profile)
+        val losses = store.battleLosses(profile)
+        val best = store.battleBestStreak(profile)
+        val streak = store.battleStreak(profile)
+        battleMineText.text = "내 카드 ${owned}장 · ${profile.emoji} ${profile.shortLabel}"
+        battleRecordText.text = buildString {
+            append("⚔️ ${wins}승 ${losses}패")
+            if (streak > 0) append(" · 연승 $streak")
+            append(" · 최고 연승 $best")
+        }
+        startBattleButton.isEnabled = owned > 0
+        startBattleButton.alpha = if (owned > 0) 1f else 0.45f
+        startBattleButton.text = if (owned > 0) "⚔️ 배틀 시작" else "카드가 없어요"
+        battleNeedHint.text = if (owned > 0) {
+            "이기면 ⭐ ${BattleRules.WIN_STARS} · 져도 잃는 별은 없어요"
+        } else {
+            "먼저 팩을 열어 카드를 모아 보자! 🎁"
+        }
+        battleGoPackButton.visibility = if (owned > 0) View.GONE else View.VISIBLE
+    }
+
+    private fun startBattle() {
+        if (store.distinctOwned(profile) <= 0) {
+            Toast.makeText(this, "먼저 팩을 열어 카드를 모아 보자! 🎁", Toast.LENGTH_SHORT).show()
+            selectTab(TAB_PACK)
+            return
+        }
+        val intent = Intent(this, BattleActivity::class.java)
+        intent.putExtra(BattleActivity.EXTRA_PROFILE, profile.key)
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, battleReturnCode)
     }
 
     // ------------------------------------------------------------------ 도감
@@ -689,16 +864,22 @@ class MainActivity : AppCompatActivity() {
         screenStudy.visibility = if (tab == TAB_STUDY) View.VISIBLE else View.GONE
         screenPack.visibility = if (tab == TAB_PACK) View.VISIBLE else View.GONE
         screenDex.visibility = if (tab == TAB_DEX) View.VISIBLE else View.GONE
+        screenBattle.visibility = if (tab == TAB_BATTLE) View.VISIBLE else View.GONE
 
         val active = Color.parseColor("#FFCB05")
         val inactive = Color.parseColor("#A9B4D8")
         tabStudy.setTextColor(if (tab == TAB_STUDY) active else inactive)
         tabPack.setTextColor(if (tab == TAB_PACK) active else inactive)
         tabDex.setTextColor(if (tab == TAB_DEX) active else inactive)
+        tabBattle.setTextColor(if (tab == TAB_BATTLE) active else inactive)
 
         when (tab) {
-            TAB_PACK -> updatePackTab()
+            TAB_PACK -> {
+                updatePackTab()
+                updateShop()
+            }
             TAB_DEX -> updateDex()
+            TAB_BATTLE -> updateBattleTab()
         }
     }
 
@@ -716,5 +897,6 @@ class MainActivity : AppCompatActivity() {
         const val TAB_STUDY = 0
         const val TAB_PACK = 1
         const val TAB_DEX = 2
+        const val TAB_BATTLE = 3
     }
 }

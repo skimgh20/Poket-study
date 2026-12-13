@@ -11,13 +11,21 @@ import kotlin.random.Random
  */
 class PackOpener(private val random: Random = Random.Default) {
 
-    fun open(pool: List<PokemonCard>, cardsPerPack: Int = CARDS_PER_PACK): List<PackCard> {
+    /**
+     * 팩 하나를 연다. [kind] 에 따라 마지막 자리의 최소 등급이 달라진다.
+     * (일반 R 이상 · 레어 RR 이상 · 마스터 SR 이상)
+     */
+    fun open(
+        pool: List<PokemonCard>,
+        kind: PackKind = PackKind.BASIC,
+        cardsPerPack: Int = CARDS_PER_PACK
+    ): List<PackCard> {
         if (pool.isEmpty()) return emptyList()
         val byGrade = pool.groupBy { it.grade }
         val result = ArrayList<PackCard>(cardsPerPack)
         for (i in 0 until cardsPerPack) {
             val boosted = i == cardsPerPack - 1
-            val grade = rollGrade(boosted)
+            val grade = rollGrade(boosted, kind.guaranteed)
             val candidates = candidatesFor(grade, byGrade, pool)
             val card = candidates[random.nextInt(candidates.size)]
             result.add(PackCard(card, isNew = false, newCount = 0))
@@ -39,16 +47,23 @@ class PackOpener(private val random: Random = Random.Default) {
         return pool
     }
 
-    /** 마지막 자리(boosted)는 R 이상이 보장된다. */
-    fun rollGrade(boosted: Boolean): CardGrade {
-        val table = if (boosted) BOOSTED_WEIGHTS else REGULAR_WEIGHTS
+    /** 마지막 자리(boosted)는 [guaranteed] 이상이 보장된다. */
+    fun rollGrade(boosted: Boolean, guaranteed: CardGrade = CardGrade.R): CardGrade {
+        val table = if (boosted) boostedTable(guaranteed) else REGULAR_WEIGHTS
         val total = table.sumOf { it.second }
+        if (total <= 0) return guaranteed
         var roll = random.nextInt(total)
         for ((grade, weight) in table) {
             if (roll < weight) return grade
             roll -= weight
         }
         return table.last().first
+    }
+
+    /** 보장 등급보다 낮은 칸을 빼고 확률을 다시 나눈 표 */
+    fun boostedTable(guaranteed: CardGrade): List<Pair<CardGrade, Int>> {
+        val filtered = BOOSTED_WEIGHTS.filter { it.first.rank >= guaranteed.rank }
+        return filtered.ifEmpty { BOOSTED_WEIGHTS }
     }
 
     companion object {

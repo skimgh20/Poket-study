@@ -33,6 +33,7 @@ class PackActivity : AppCompatActivity(), BoosterPackView.Listener {
     private lateinit var repo: CardRepository
     private lateinit var images: ImageLoader
     private var profile = Profile.BIG
+    private var kind = PackKind.BASIC
 
     private lateinit var packView: BoosterPackView
     private lateinit var cardRow: LinearLayout
@@ -54,6 +55,7 @@ class PackActivity : AppCompatActivity(), BoosterPackView.Listener {
         repo = CardRepository(this)
         images = ImageLoader.get(this)
         profile = Profile.fromKey(intent.getStringExtra(EXTRA_PROFILE))
+        kind = PackKind.fromKey(intent.getStringExtra(EXTRA_PACK_KIND))
 
         setContentView(R.layout.activity_pack)
         packView = findViewById(R.id.packView)
@@ -65,16 +67,16 @@ class PackActivity : AppCompatActivity(), BoosterPackView.Listener {
         doneButton = findViewById(R.id.doneButton)
 
         packView.listener = this
-        packSub.text = "${profile.emoji} ${profile.shortLabel} · 부스터팩 · 카드 3장"
+        packSub.text = "${profile.emoji} ${profile.shortLabel} · ${kind.emoji} ${kind.label} · 카드 3장"
 
-        val packs = store.packs(profile)
+        val packs = store.packs(profile, kind)
         if (packs <= 0) {
             packTitle.text = "카드팩이 없어요"
             packSub.text = "공부를 5문제 마치면 팩을 받을 수 있어요"
             packView.isEnabled = false
         } else {
             packTitle.text = "카드팩을 탭해서 열어 봐!"
-            packResult.text = "가진 카드팩 ${packs}개"
+            packResult.text = "가진 ${kind.label} ${packs}개 · ${kind.blurb}"
         }
 
         packView.setOnClickListener { openPack() }
@@ -109,14 +111,14 @@ class PackActivity : AppCompatActivity(), BoosterPackView.Listener {
 
     private fun openPack() {
         if (stage != STAGE_PACK) return
-        if (!store.takePack(profile)) {
+        if (!store.takePack(profile, kind)) {
             Toast.makeText(this, "카드팩이 없어요. 공부를 5문제 마치면 팩을 받아요!", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         store.addOpenedPacks(profile, 1)
 
-        val drawn = PackOpener().open(repo.cards)
+        val drawn = PackOpener().open(repo.cards, kind)
         if (drawn.isEmpty()) {
             finish()
             return
@@ -133,7 +135,7 @@ class PackActivity : AppCompatActivity(), BoosterPackView.Listener {
         stage = STAGE_CARDS
         packView.stopHintPulse()
         packTitle.text = "쫙! 하고 뜯는다!"
-        packSub.text = "빛이 번쩍 ✨"
+        packSub.text = if (kind == PackKind.BASIC) "빛이 번쩍 ✨" else "${kind.emoji} ${kind.guaranteedLabel} 확정!"
         buildCards(results, animateIn = true)
         packResult.text = "카드를 한 장씩 탭해서 뒤집어 봐!"
 
@@ -412,6 +414,7 @@ class PackActivity : AppCompatActivity(), BoosterPackView.Listener {
 
     companion object {
         const val EXTRA_PROFILE = "profile"
+        const val EXTRA_PACK_KIND = "pack_kind"
         const val STAGE_PACK = 0
         const val STAGE_CARDS = 1
 

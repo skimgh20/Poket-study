@@ -236,6 +236,56 @@ class PreviewScreenshotTest {
         capture(activity.window.decorView, "pocket-study-preview-pack-artwork.png")
     }
 
+    // ---------------------------------------------------------------- v1.5.0 미리보기 (별 상점 · AI 배틀)
+
+    @Test
+    fun captureShopPreview() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = freshStore()
+        store.setCurrentProfile(Profile.BIG)
+        store.addPoints(Profile.BIG, 180)
+        store.addPacks(Profile.BIG, 1, PackKind.RARE)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.findViewById<View>(R.id.tabPack).performClick()
+        val decor = activity.window.decorView
+        decor.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        decor.layout(0, 0, width, height)
+        val scroll = activity.findViewById<android.widget.ScrollView>(R.id.screenPack)
+        val shopRow = activity.findViewById<View>(R.id.shopBasicRow)
+        val density = context.resources.displayMetrics.density
+        val offset = (shopRow.top - (110 * density)).toInt()
+        scroll.scrollTo(0, offset.coerceAtLeast(0))
+        shadowOf(Looper.getMainLooper()).idle()
+        capture(decor, "pocket-study-preview-shop.png")
+    }
+
+    @Test
+    fun captureBattlePreview() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = freshStore()
+        store.setCurrentProfile(Profile.BIG)
+        val repo = CardRepository(context)
+        val mine = repo.cards.first { it.grade == CardGrade.SR }
+        store.addCard(Profile.BIG, mine.id)
+        seedImage(context, mine.imageLarge)
+
+        val intent = Intent(context, BattleActivity::class.java)
+            .putExtra(BattleActivity.EXTRA_PROFILE, Profile.BIG.key)
+        val activity = Robolectric.buildActivity(BattleActivity::class.java, intent).setup().get()
+        activity.beginBattle(mine)
+        seedImage(context, activity.engineOrNull()!!.enemy.card.imageLarge)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        activity.findViewById<View>(R.id.attackButton).performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(320))
+        Thread.sleep(1500)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(150))
+        activity.settleHpBars()
+        capture(activity.window.decorView, "pocket-study-preview-battle.png", taller = 1760)
+    }
+
     // ---------------------------------------------------------------- 개편 화면 미리보기
 
     private fun freshStore(): ProfileStore {
