@@ -51,8 +51,11 @@ android {
         unitTests {
             includeAndroidResources = true
             all {
-                systemProperty 'user.home', '/workspace/toolchain/home'
-                systemProperty 'java.io.tmpdir', '/workspace/toolchain/tmp'
+                // 이 환경의 도구 캐시가 실제로 있을 때만 쓴다(다른 PC·CI에서는 기본 홈/임시 폴더 유지).
+                def toolchainHome = '/workspace/toolchain/home'
+                def toolchainTmp = '/workspace/toolchain/tmp'
+                if (new File(toolchainHome).isDirectory()) systemProperty 'user.home', toolchainHome
+                if (new File(toolchainTmp).isDirectory()) systemProperty 'java.io.tmpdir', toolchainTmp
             }
         }
     }
